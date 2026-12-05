@@ -205,7 +205,7 @@ export function organizerPage(nonce: string, id: string) {
 .track{height:14px;border-radius:7px;background:#EADBB9;overflow:hidden}
 .track i{display:block;height:100%;width:0;background:var(--air);transition:width .8s cubic-bezier(.3,1.2,.4,1)}
 .rows{display:grid;gap:10px}
-.row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;background:#FFFDF7;border:1px solid #E6D7B6;border-radius:12px;padding:12px;position:relative;overflow:hidden}
+.row{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:12px;background:#FFFDF7;border:1px solid #E6D7B6;border-radius:12px;padding:12px;position:relative;overflow:hidden}
 .mini{width:52px;height:36px;border-radius:4px;background:linear-gradient(170deg,#ECD4A6,var(--kraft));position:relative;box-shadow:0 2px 4px rgba(70,45,10,.25)}
 .mini:before{content:"";position:absolute;inset:0;background:linear-gradient(to bottom right,transparent 49%,rgba(120,80,30,.35) 50%,transparent 51%) left/50% 100% no-repeat,linear-gradient(to bottom left,transparent 49%,rgba(120,80,30,.35) 50%,transparent 51%) right/50% 100% no-repeat}
 .mini:after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--red)}
@@ -214,10 +214,10 @@ export function organizerPage(nonce: string, id: string) {
 .who b{font:700 21px/1.2 var(--serif);display:block}
 .who span{font:700 12px/1.3 var(--type);letter-spacing:.04em;color:var(--muted)}
 .row .acts{display:flex;gap:6px}
-.pmk{position:absolute;right:120px;top:50%;margin-top:-30px;width:60px;height:60px;border-radius:50%;border:3px double var(--pine);color:var(--pine);display:grid;place-items:center;font:700 10px/1.1 var(--type);text-align:center;transform:rotate(-16deg);opacity:.8;pointer-events:none}
+.pmk{width:58px;height:58px;border-radius:50%;border:3px double var(--pine);color:var(--pine);display:grid;place-items:center;font:700 10px/1.1 var(--type);text-align:center;transform:rotate(-16deg);opacity:.8;pointer-events:none}
 .pmk.new{animation:stampin .45s cubic-bezier(.2,1.5,.4,1)}
 @keyframes stampin{from{transform:rotate(-16deg) scale(2.2);opacity:0}}
-@media(max-width:520px){.row{grid-template-columns:auto 1fr}.row .acts{grid-column:1/-1}.row .acts .btn{flex:1}.pmk{right:10px;top:16px;margin:0}}
+@media(max-width:520px){.row{grid-template-columns:auto 1fr auto}.row .acts{grid-column:1/-1}.row .acts .btn{flex:1}}
 .keep{display:grid;gap:10px}
 `;
   const body = `<header class="top">${LOGO}<span class="lbl" id="live"></span></header>
@@ -253,7 +253,7 @@ function paint(){
  S.people.forEach(function(p){var r=el("div","row"+(p.opened?" opened":""));r.appendChild(el("div","mini"));
   var w=el("div","who");w.appendChild(el("b","",p.name));w.appendChild(el("span","",p.opened?"OPENED"+(p.wished?" · WISHLIST WRITTEN":""):"SEALED · NOT OPENED YET"));r.appendChild(w);
   if(p.opened){var pm=el("div","pmk"+(!first&&!stamped[p.id]?" new":""));pm.innerHTML="OPENED<br>✓";r.appendChild(pm);stamped[p.id]=1;}
-  var a=el("div","acts");var wa=el("button","btn small","WhatsApp");wa.type="button";wa.onclick=function(){window.open("https://wa.me/?text="+encodeURIComponent("Hi "+p.name+"! 🎅 Your Secret Santa envelope for "+S.title+" is here. It's just for you, so don't share it:\\n"+link(p)),"_blank","noopener");};
+  var a=el("div","acts");var wa=el("button","btn small","WhatsApp");wa.type="button";wa.onclick=function(){window.open("https://wa.me/?text="+encodeURIComponent("Hi "+p.name+"! Your Secret Santa envelope for "+S.title+" is here. It's just for you, so don't share it:\\n"+link(p)),"_blank","noopener");};
   var cp=el("button","btn ghost small","Copy link");cp.type="button";cp.onclick=function(){copy(link(p),p.name+"'s link copied");};a.appendChild(wa);a.appendChild(cp);r.appendChild(a);rows.appendChild(r);});
 }
 $("#mine").addEventListener("click",function(){copy(location.origin+"/o/"+ID+"#k="+KEY,"Organizer link copied");});
