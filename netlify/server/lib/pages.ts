@@ -300,13 +300,13 @@ export function envelopePage(nonce: string, token: string, name: string, title: 
 <div class="demobar" id="demobar" hidden><span>Demo · five pretend friends are playing along</span><a id="orglink" href="#">See the organizer's view →</a></div>
 <main class="wrap">
  <section class="stage" id="stage">
-  <h1 id="hello">${esc(name)}, you've got mail.</h1>
+  <h1 id="hello">${name === "You" ? "You've got mail." : esc(name) + ", you've got mail."}</h1>
   <p class="muted" id="sub" style="margin:0 0 18px;text-align:center">Make sure nobody's looking over your shoulder.</p>
   ${envelope(name, "FELIX<br>SECRET<br>SANTA")}
   <p class="tapnote" id="tapnote">Tap the wax seal to open</p>
  </section>
  <section class="letter reveal" id="reveal" hidden aria-live="polite">
-  <span class="l1">DEAR <span id="rme"></span>, YOU ARE THE SECRET SANTA FOR</span>
+  <span class="l1"><span id="dear">DEAR <span id="rme"></span>, </span>YOU ARE THE SECRET SANTA FOR</span>
   <div class="name" id="giftee"></div>
   <div class="terms" id="terms"></div>
   <p class="note" id="gnote" hidden></p>
@@ -332,7 +332,7 @@ stream(base+"/events",{},function(ev,d){
  if(ev==="note"){toast(d.from==="santa"?"✉ New note from your Secret Santa":"✉ "+(S&&S.giftee?S.giftee.name:"They")+" wrote back");buzz(30);}
 });
 function paint(was){
- $("#rme").textContent=S.me.name.toUpperCase();
+ $("#rme").textContent=S.me.name.toUpperCase();$("#dear").hidden=S.me.name==="You";
  $("#opcount").textContent="● "+S.opened+" OF "+S.count+" HAVE OPENED THEIR ENVELOPES";
  if(S.me.opened&&!opening){showLetter(!was);}
  if(S.giftee){$("#giftee").textContent=S.giftee.name;
@@ -357,5 +357,5 @@ function flakes(){if(matchMedia("(prefers-reduced-motion: reduce)").matches)retu
  var cols=["#B3122B","#1F3A7A","#E2A33A","#2E6B4F","#fff"],P=[];for(var i=0;i<90;i++)P.push({x:Math.random()*innerWidth,y:-20-Math.random()*innerHeight*.6,w:6+Math.random()*8,h:3+Math.random()*4,r:Math.random()*6,vr:(Math.random()-.5)*.2,vy:1.4+Math.random()*2.4,c:cols[i%5]});
  var t0=performance.now();(function f(n){var dt=n-t0;x.clearRect(0,0,innerWidth,innerHeight);P.forEach(function(p){p.y+=p.vy;p.x+=Math.sin((n+p.r*400)/500);p.r+=p.vr;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.globalAlpha=Math.max(0,1-dt/4200);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h);x.restore();});if(dt<4300)requestAnimationFrame(f);else x.clearRect(0,0,innerWidth,innerHeight);})(t0);}
 `;
-  return shell({ title: name + ", you've got mail", body, script, nonce, css, desc: "Your Secret Santa envelope. Open it when nobody's looking." });
+  return shell({ title: name === "You" ? "You've got mail" : name + ", you've got mail", body, script, nonce, css, desc: "Your Secret Santa envelope. Open it when nobody's looking." });
 }
