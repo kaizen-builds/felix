@@ -36,13 +36,15 @@ textarea.inp{min-height:96px;resize:vertical}
 .letter:before{content:"";position:absolute;inset:0;border-radius:6px;padding:9px;background:var(--air);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
 .sheet{background:#FFFDF7;border:1px solid #E6D7B6;border-radius:10px;padding:20px;display:grid;gap:12px;box-shadow:0 12px 28px -20px rgba(60,40,10,.6)}
 .sheet h2{font-size:23px}
-.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,160%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font:700 15px/1.3 var(--sans);z-index:99;transition:transform .25s cubic-bezier(.2,1.3,.4,1);max-width:92vw;text-align:center}
-.toast.show{transform:translate(-50%,0)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,calc(100% + 60px));visibility:hidden;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font:700 15px/1.3 var(--sans);z-index:99;transition:transform .25s cubic-bezier(.2,1.3,.4,1);max-width:92vw;text-align:center}
+.toast.show{transform:translate(-50%,0);visibility:visible}
 .postmark{display:inline-grid;place-items:center;width:84px;height:84px;border-radius:50%;border:3px double currentColor;font:700 11px/1.15 var(--type);text-align:center;letter-spacing:.05em;color:var(--navy);transform:rotate(-14deg);opacity:.85}
 .stamp{position:relative;width:74px;height:88px;background:#FFFDF7;padding:6px;flex:none;
  -webkit-mask:radial-gradient(circle 4px at 4px 4px,#0000 98%,#000) -4px -4px/10px 10px;mask:radial-gradient(circle 4px at 4px 4px,#0000 98%,#000) -4px -4px/10px 10px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.2))}
 .stamp i{display:grid;place-items:center;width:100%;height:100%;background:linear-gradient(160deg,var(--pine),#1D4A36);color:#F6D9A8;font:700 30px/1 var(--serif);font-style:normal}
 .stamp i small{display:block;font:700 9px/1 var(--type);letter-spacing:.12em;margin-top:2px}
+.demobar{background:var(--navy);color:#fff;font:600 15px/1.35 var(--sans);padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;text-align:center}
+.demobar a{color:#fff;font-weight:800}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
 
@@ -119,6 +121,8 @@ export function landingPage(nonce: string) {
 .wrap{max-width:1120px;margin:0 auto;padding:0 20px 60px;display:grid;gap:34px}
 @media(min-width:920px){.wrap{grid-template-columns:1fr 470px;align-items:start;gap:56px;padding-top:24px}.herocol{position:sticky;top:30px}}
 .herocol{display:grid;gap:22px}
+.demo{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.demo span{font:600 15px/1.35 var(--sans);color:var(--muted);max-width:22em}
 .herocol .env{margin-top:clamp(40px,10vw,80px)}
 h1.hero{font-size:clamp(42px,10vw,74px);line-height:.98;letter-spacing:-.025em}
 .lede{font-size:20px;margin:0;max-width:30em;color:#3C3A34}
@@ -149,6 +153,7 @@ details[open] summary{margin-bottom:10px}
  <section class="herocol">
   <h1 class="hero">Secret Santa, sent by airmail.</h1>
   <p class="lede">Type everyone's names. Felix draws in secret and gives each person their own sealed envelope link. Nobody else can see who they got, not even you.</p>
+  <div class="demo"><button class="btn navy" type="button" id="demo">Try it in one minute</button><span>No names needed. Five pretend friends play along with you, live.</span></div>
   <div>${envelope("Sam", "FELIX<br>DEC 2026<br>✶")}<p class="tapnote" id="tapnote">Tap the seal to see what's inside</p></div>
   <ul class="facts"><li>No accounts or emails</li><li>See live who's opened theirs</li><li>Wishlists &amp; anonymous questions</li><li>Couples can't draw each other</li></ul>
  </section>
@@ -185,6 +190,9 @@ function opts(sel){return names.map(function(n){return '<option'+(n===sel?' sele
 function paintRules(){var box=$("#rules");box.textContent="";rules.forEach(function(r,i){var d=el("div","rule");var a=el("select"),b=el("select");[a,b].forEach(function(s,k){names.forEach(function(n){var o=el("option","",n);o.value=n;if(n===r[k])o.selected=true;s.appendChild(o);});s.onchange=function(){r[k]=s.value;};s.setAttribute("aria-label",k?"Second person":"First person");});
  d.appendChild(a);d.appendChild(document.createTextNode("and"));d.appendChild(b);d.appendChild(document.createTextNode("won't draw each other"));var x=el("button","x","Remove");x.type="button";x.onclick=function(){rules.splice(i,1);paintRules();};d.appendChild(x);box.appendChild(d);});}
 $("#addrule").addEventListener("click",function(){if(names.length<2){toast("Add names first");return;}rules.push([names[0],names[1]]);paintRules();});
+$("#demo").addEventListener("click",function(){var b=this;b.disabled=true;b.textContent="Setting it up…";audio();
+ api("/api/demo",{}).then(function(r){try{localStorage.setItem("felix:"+r.id,r.key);localStorage.setItem("felix:demo:"+r.token,r.id);localStorage.setItem("felix:demoe:"+r.id,r.token);}catch(x){}location.href="/e/"+r.token;})
+ .catch(function(x){toast(x.message);b.disabled=false;b.textContent="Try it in one minute";});});
 $("#f").addEventListener("submit",function(e){e.preventDefault();var err=$("#err"),go=$("#go");err.textContent="";
  if($("#nm").value.trim()){addNames($("#nm").value);$("#nm").value="";}
  if(names.length<3){err.textContent="Add at least 3 names.";$("#nm").focus();return;}
@@ -220,7 +228,8 @@ export function organizerPage(nonce: string, id: string) {
 @media(max-width:520px){.row{grid-template-columns:auto 1fr auto}.row .acts{grid-column:1/-1}.row .acts .btn{flex:1}}
 .keep{display:grid;gap:10px}
 `;
-  const body = `<header class="top">${LOGO}<span class="lbl" id="live"></span></header>
+  const body = `<div class="demobar" id="demobar" hidden><span>Demo · watch the pretend friends open their envelopes</span><a id="envlink" href="#">← Back to my envelope</a></div>
+<header class="top">${LOGO}<span class="lbl" id="live"></span></header>
 <main class="wrap" id="app" hidden>
  <div style="display:grid;gap:10px"><span class="lbl">ORGANIZER · ONLY YOU SEE THIS PAGE</span><h1 id="title" style="font-size:clamp(34px,9vw,52px)"></h1><div class="meta" id="meta"></div></div>
  <section class="letter" style="display:grid;gap:14px">
@@ -235,6 +244,7 @@ export function organizerPage(nonce: string, id: string) {
   const script = `
 var ID=${JSON.stringify(id)},KEY=(location.hash.match(/k=([A-Za-z0-9_-]+)/)||[])[1]||"",S=null,stamped={},first=true;
 try{if(KEY)localStorage.setItem("felix:"+ID,KEY);else KEY=localStorage.getItem("felix:"+ID)||"";}catch(e){}
+try{var DE=localStorage.getItem("felix:demoe:"+ID);if(DE){$("#demobar").hidden=false;$("#envlink").href="/e/"+DE;}}catch(e){}
 if(!KEY){$("#denied").hidden=false;}else{
  stream("/api/groups/"+ID+"/events",{"x-key":KEY},function(ev,d){
   if(ev==="denied"){$("#denied").hidden=false;$("#app").hidden=true;return;}
@@ -287,6 +297,7 @@ export function envelopePage(nonce: string, token: string, name: string, title: 
 .saved{font:700 13px/1.2 var(--type);color:var(--pine);min-height:1em}
 `;
   const body = `<header class="top">${LOGO}<span class="lbl">${esc(title.toUpperCase())}</span></header>
+<div class="demobar" id="demobar" hidden><span>Demo · five pretend friends are playing along</span><a id="orglink" href="#">See the organizer's view →</a></div>
 <main class="wrap">
  <section class="stage" id="stage">
   <h1 id="hello">${esc(name)}, you've got mail.</h1>
@@ -300,19 +311,21 @@ export function envelopePage(nonce: string, token: string, name: string, title: 
   <div class="terms" id="terms"></div>
   <p class="note" id="gnote" hidden></p>
   <p class="muted" style="margin:0;font-size:15px">Keep it secret. Only you can see this.</p>
+  <p class="lbl" id="opcount" style="margin:0"></p>
  </section>
  <section class="sheet" id="theirwish" hidden><h2 id="twh"></h2><div id="twbody"></div></section>
  <section class="sheet" id="askbox" hidden><h2 id="askh"></h2><p class="muted" style="margin:0;font-size:16px" id="askp"></p><div class="thread" id="ask"></div>
   <form class="sendrow" id="askf"><textarea class="inp" id="askt" maxlength="240" placeholder="Do you prefer tea or coffee?" aria-label="Your anonymous question"></textarea><button class="btn navy small" type="submit">Send</button></form><p class="err" id="askerr"></p></section>
  <section class="sheet" id="mywish" hidden><h2>Your wishlist</h2><p class="muted" style="margin:0;font-size:16px">Your Secret Santa sees this as you type. Ideas, sizes, things you'd never buy yourself.</p>
   <textarea class="inp" id="wisht" maxlength="400" placeholder="Size M · loves anything with lemons · no more mugs please"></textarea><span class="saved" id="saved"></span></section>
- <section class="sheet" id="fromsanta" hidden><h2>From your Secret Santa</h2><p class="muted" style="margin:0;font-size:16px">They don't know you can see their name… because you can't. Reply here and they'll get it anonymously.</p><div class="thread" id="fs"></div>
+ <section class="sheet" id="fromsanta" hidden><h2>From your Secret Santa</h2><p class="muted" style="margin:0;font-size:16px">You can't see who they are, and that's the fun. Reply here and only they'll see it.</p><div class="thread" id="fs"></div>
   <form class="sendrow" id="replyf"><textarea class="inp" id="replyt" maxlength="240" placeholder="Write back" aria-label="Your reply"></textarea><button class="btn navy small" type="submit">Reply</button></form><p class="err" id="replyerr"></p></section>
 </main>
 <canvas class="flakes" id="fl" aria-hidden="true"></canvas>`;
   const script = `
 var T=${JSON.stringify(token)},S=null,opening=false,wtimer=0,typing=false,lettered=false;
 var base="/api/e/"+T;
+try{var DG=localStorage.getItem("felix:demo:"+T);if(DG){var DK=localStorage.getItem("felix:"+DG);$("#demobar").hidden=false;$("#orglink").href="/o/"+DG+"#k="+DK;}}catch(e){}
 stream(base+"/events",{},function(ev,d){
  if(ev==="denied"){location.reload();return;}
  if(ev==="state"){var was=S;S=d;paint(was);}
@@ -320,6 +333,7 @@ stream(base+"/events",{},function(ev,d){
 });
 function paint(was){
  $("#rme").textContent=S.me.name.toUpperCase();
+ $("#opcount").textContent="● "+S.opened+" OF "+S.count+" HAVE OPENED THEIR ENVELOPES";
  if(S.me.opened&&!opening){showLetter(!was);}
  if(S.giftee){$("#giftee").textContent=S.giftee.name;
   $("#twh").textContent=S.giftee.name+"'s wishlist";var tb=$("#twbody");tb.textContent="";

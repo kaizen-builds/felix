@@ -19,6 +19,10 @@ Felix tries to fix the annoying parts:
 - **You can ask without giving yourself away.** Not sure about their size, or tea versus coffee? Ask them on Felix. They can answer, and they'll never know it was you.
 - **Couples don't draw each other.** Add a rule for anyone who shouldn't get each other, like partners or housemates. Felix also tries to avoid two people simply swapping gifts.
 
+## Try it on your own
+
+Tap **Try it in one minute** on the home page. Felix sets up a pretend group of you and five friends, and the server plays the friends for you: they open their envelopes one by one, the person you drew writes their wishlist while you watch, they answer your anonymous questions, and your own Secret Santa sends you a mystery note. Tap "See the organizer's view" to watch the envelopes get stamped as they're opened.
+
 ## How to use it
 
 1. Go to the site and type everyone's names. Add a budget, the day you're swapping gifts, and a short note if you like.
@@ -31,6 +35,7 @@ Felix tries to fix the annoying parts:
 Felix runs on **Netlify Server**, a server that stays running instead of starting up for each request. That matters here for two reasons:
 
 - **The draw stays secret.** The names are drawn on the server, and the pairs never leave it. Each envelope link only ever learns its own person's name, and only once it's opened. The organizer's page doesn't receive the pairs at all, so there's nothing to peek at, even in the browser's developer tools.
+- **The demo friends live on the server.** In the one-minute demo, the pretend friends are timers on the same long-running server, so their envelopes open, wishlists appear and answers arrive live, the same way a real group's would.
 - **Things update live.** Every open page keeps a connection to the server. When someone opens their envelope, edits their wishlist or sends a question, the right people see it straight away, with no refreshing.
 
 Groups are saved in Netlify Blobs, so links keep working until the gift exchange.
@@ -46,6 +51,7 @@ Felix only accepts plain text and refuses links, so nobody can use a wishlist to
 ```
 npm run dev:local     # starts it at http://localhost:8888
 npm test              # plays a full round: an organizer and 5 people, wishlists, questions
+npm run demo          # the one-minute demo with pretend friends
 npm run attack        # tries 24 ways to break or cheat it
 ```
 

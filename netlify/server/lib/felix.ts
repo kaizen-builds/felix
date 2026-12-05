@@ -16,6 +16,7 @@ export type Group = {
   adminHash: string; people: Person[]; rules: [string, string][];
   threads: Record<string, Msg[]>; // key: the santa's person id
   createdAt: number;
+  demo?: { human: string };
 };
 
 const getGroup = (id: string) => read<Group>("group:" + id);
@@ -160,6 +161,22 @@ export async function felixRoute(req: Request, path: string, method: string, ip:
     return json(adminView(g));
   }
 
+  if (method === "POST" && path === "/api/demo") {
+    if (!allow("demo:" + ip, 20, HOUR)) throw new HttpError(429, "That's a lot of demos. Try again in a little while.");
+    const raw = await readJson(req);
+    const me = clean(raw.name, 24, "Your name") || "You";
+    const friends = DEMO_FRIENDS.filter((n) => n.toLowerCase() !== me.toLowerCase()).slice(0, 5);
+    const people: Person[] = [me, ...friends].map((name) => ({ id: b64url(6), name, token: b64url(18), giftee: "", wish: "" }));
+    const pairs = draw(people.map((p) => p.id), [])!;
+    people.forEach((p) => (p.giftee = pairs[p.id]));
+    const key = b64url(24);
+    const g: Group = { id: b64url(9), title: "Demo Secret Santa", budget: "$25", date: "Dec 24", note: "Something homemade counts double.", adminHash: sha(key), people, rules: [], threads: {}, createdAt: Date.now(), demo: { human: people[0].id } };
+    await putGroup(g);
+    for (const p of people) await putEnv(p.token, g.id, p.id);
+    demoStart(g);
+    return json({ id: g.id, key, token: people[0].token }, 201);
+  }
+
   if (!(m = path.match(/^\/api\/e\/([A-Za-z0-9_-]{16,40})\/(events|open|wish|ask|reply)$/))) return null;
   const { g, p } = await byToken(m[1], ip);
   const act = m[2];
@@ -178,6 +195,7 @@ export async function felixRoute(req: Request, path: string, method: string, ip:
       pushAdmin(g);
       publish("g:" + g.id, "opened", { name: p.name });
       for (const x of g.people) if (x.openedAt && x !== p) pushTo(g, x); // "opened" count
+      if (g.demo && g.demo.human === p.id) demoAfterOpen(g, p);
     }
     pushTo(g, p);
     return json(envView(g, p));
@@ -205,6 +223,7 @@ export async function felixRoute(req: Request, path: string, method: string, ip:
     pushTo(g, santa);
     pushTo(g, giftee);
     publish("p:" + (act === "ask" ? giftee.id : santa.id), "note", { from: act === "ask" ? "santa" : "giftee" });
+    if (g.demo) demoRespond(g, act, text, t);
     return json({ ok: true });
   }
   return null;
@@ -213,4 +232,90 @@ export async function felixRoute(req: Request, path: string, method: string, ip:
 export async function envelopeMeta(token: string, ip: string) {
   const { g, p } = await byToken(token, ip);
   return { name: p.name, title: g.title };
+}
+
+/* ---------- demo: pretend friends, played by the server ---------- */
+// Someone trying Felix alone (a judge, say) gets a group of five friends who open their envelopes,
+// write wishlists and answer anonymous questions live, from timers on this long-running server.
+const DEMO_FRIENDS = ["Maya", "Leo", "Priya", "Sam", "Noah", "Ines"];
+const WISHES = [
+  "Cozy socks, a good mystery novel, anything lemon-flavoured. No more mugs please!",
+  "Plants! Or a nice notebook. Size M if it's clothes.",
+  "Board games, dark chocolate, fun stickers for my laptop.",
+  "Something for my coffee corner, or warm gloves. I'm always cold.",
+  "Candles, hot sauce, or a 1000-piece puzzle.",
+  "Anything handmade makes my day. Also: green is my colour.",
+];
+function answerFor(q: string): string {
+  const t = q.toLowerCase();
+  if (/tea|coffee/.test(t)) return "Coffee, always. Strong, no sugar.";
+  if (/size|wear|shirt|shoe/.test(t)) return "Medium for tops, and I'm a 42 in shoes.";
+  if (/colou?r/.test(t)) return "Green, or anything dark. Never neon!";
+  if (/book|read/.test(t)) return "Yes! I love a good mystery.";
+  if (/chocolate|sweet|snack|food|eat/.test(t)) return "Dark chocolate, the darker the better.";
+  if (/music|song|band/.test(t)) return "Old soul and anything with a saxophone.";
+  return ["Ooh, good question. Something cozy would be perfect!", "Honestly, surprise me 😄", "I've been wanting new headphones, if that helps.", "Anything I can use every day. I'm practical like that."][randomInt(4)];
+}
+const later = (ms: number, fn: () => Promise<void> | void) => setTimeout(() => Promise.resolve(fn()).catch((e) => console.error("demo", e)), ms);
+async function save(g: Group) {
+  await putGroup(g);
+  pushAdmin(g);
+  for (const x of g.people) pushTo(g, x);
+}
+function demoStart(g: Group) {
+  const bots = g.people.filter((p) => p.id !== g.demo!.human);
+  // Friends open their envelopes one by one over the first half minute.
+  let at = 3000;
+  for (const b of bots) {
+    at += 2500 + randomInt(4500);
+    later(at, async () => {
+      if (b.openedAt) return;
+      b.openedAt = Date.now();
+      publish("g:" + g.id, "opened", { name: b.name });
+      await save(g);
+    });
+    // Most of them write a wishlist a little after.
+    if (randomInt(100) < 75) later(at + 4000 + randomInt(9000), async () => {
+      if (b.wish) return;
+      b.wish = WISHES[randomInt(WISHES.length)];
+      b.wishAt = Date.now();
+      await save(g);
+    });
+  }
+}
+function demoAfterOpen(g: Group, me: Person) {
+  const giftee = g.people.find((x) => x.id === me.giftee)!;
+  const santa = g.people.find((x) => x.giftee === me.id)!;
+  // The person you drew writes their wishlist while you watch.
+  later(5000, async () => {
+    if (!giftee.wish) { giftee.wish = WISHES[randomInt(WISHES.length)]; giftee.wishAt = Date.now(); await save(g); }
+  });
+  // And your own Secret Santa sends you a mystery note.
+  later(11000, async () => {
+    const t = (g.threads[santa.id] ||= []);
+    if (t.length) return;
+    t.push({ by: "santa", text: "Hi! It's your Secret Santa 🤫 Quick question: something useful, or something fun?", at: Date.now() });
+    await save(g);
+    publish("p:" + me.id, "note", { from: "santa" });
+  });
+}
+function demoRespond(g: Group, act: string, text: string, thread: Msg[]) {
+  const human = g.demo!.human;
+  if (act === "ask") {
+    // You asked the person you drew; they answer, without knowing it was you.
+    if (thread.filter((m) => m.by === "giftee").length >= 6) return;
+    later(2500 + randomInt(2500), async () => {
+      thread.push({ by: "giftee", text: answerFor(text), at: Date.now() });
+      await save(g);
+      publish("p:" + human, "note", { from: "giftee" });
+    });
+  } else {
+    // You replied to your Secret Santa; they reply once more.
+    if (thread.filter((m) => m.by === "santa").length >= 2) return;
+    later(3000 + randomInt(2000), async () => {
+      thread.push({ by: "santa", text: "Noted 😉 You'll find out on the day.", at: Date.now() });
+      await save(g);
+      publish("p:" + human, "note", { from: "santa" });
+    });
+  }
 }
