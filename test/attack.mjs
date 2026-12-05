@@ -1,0 +1,46 @@
+// What a nosy cousin or a troublemaker might try. Every one must be stopped.
+const B = process.env.BASE || "http://localhost:8877";
+let n = 0, s = 0;
+const ip = () => "10." + Math.floor(Math.random() * 250) + "." + Math.floor(Math.random() * 250) + ".5";
+const call = async (method, path, body, h = {}) => {
+  const r = await fetch(B + path, { method, headers: { "content-type": "application/json", "x-test-ip": ip(), ...h }, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+  let j = {}; try { j = await r.json(); } catch {}
+  return { st: r.status, j };
+};
+const expect = (name, c) => { n++; if (c) s++; console.log((c ? "STOPPED " : "GOT THROUGH ") + name); if (!c) process.exitCode = 1; };
+const base = { title: "Test", names: ["Ada", "Tunde", "Mia", "Kofi"] };
+expect("fewer than 3 people", (await call("POST", "/api/groups", { names: ["A", "B"] })).st === 400);
+expect("the same name twice", (await call("POST", "/api/groups", { names: ["Ada", "ada", "Mia"] })).st === 400);
+expect("a link in a name", (await call("POST", "/api/groups", { names: ["Ada", "evil.com", "Mia"] })).st === 400);
+expect("a link in the note", (await call("POST", "/api/groups", { ...base, note: "buy at https://x.co" })).st === 400);
+expect("names that aren't text", (await call("POST", "/api/groups", { names: [1, 2, 3] })).st === 400);
+expect("51 people", (await call("POST", "/api/groups", { names: Array.from({ length: 51 }, (_, i) => "P" + i) })).st === 400);
+expect("rules that make a draw impossible", /impossible/.test((await call("POST", "/api/groups", { names: ["A", "B", "C"], rules: [["A", "B"], ["A", "C"]] })).j.error || ""));
+expect("a rule naming a stranger", (await call("POST", "/api/groups", { ...base, rules: [["Ada", "Zed"]] })).st === 400);
+expect("broken JSON", (await call("POST", "/api/groups", "{nope")).st === 400);
+expect("huge body", (await call("POST", "/api/groups", { ...base, pad: "x".repeat(30000) })).st === 413);
+const g = (await call("POST", "/api/groups", { ...base, rules: [["Ada", "Tunde"]] })).j;
+expect("organizer view with no key", (await call("GET", "/api/groups/" + g.id)).st === 403);
+expect("organizer view with a wrong key", (await call("GET", "/api/groups/" + g.id, undefined, { "x-key": "x".repeat(32) })).st === 403);
+const v = (await call("GET", "/api/groups/" + g.id, undefined, { "x-key": g.key })).j;
+expect("the organizer's own view never reveals pairs", !JSON.stringify(v).includes("giftee"));
+const t = v.people.map((p) => p.token);
+expect("a made-up envelope token", (await call("POST", "/api/e/" + "A".repeat(24) + "/open", {})).st === 404);
+expect("asking before opening", (await call("POST", "/api/e/" + t[0] + "/ask", { text: "hi" })).st === 409);
+expect("replying before your Santa wrote", (await call("POST", "/api/e/" + t[0] + "/reply", { text: "hi" })).st === 409);
+const o = (await call("POST", "/api/e/" + t[1] + "/open", {})).j;
+expect("an opened envelope shows only your own giftee", o.giftee && !JSON.stringify(o).includes("token") && !("people" in o));
+expect("an unopened envelope reveals nothing", (await (await fetch(B + "/api/e/" + t[2] + "/events", { headers: { "x-test-ip": ip() } })).body.getReader().read().then((x) => new TextDecoder().decode(x.value))).includes('"giftee":null'));
+expect("an empty message", (await call("POST", "/api/e/" + t[1] + "/ask", { text: "  " })).st === 400);
+expect("a link in a wishlist", (await call("POST", "/api/e/" + t[1] + "/wish", { text: "www.shop.com/item" })).st === 400);
+expect("a wishlist over 400 characters", (await call("POST", "/api/e/" + t[1] + "/wish", { text: "a".repeat(401) })).st === 400);
+const x = (await call("POST", "/api/groups", { names: ["<script>alert(1)", "B", "C"] })).j;
+const xv = (await call("GET", "/api/groups/" + x.id, undefined, { "x-key": x.key })).j;
+const html = await (await fetch(B + "/e/" + xv.people[0].token)).text();
+expect("HTML in a name is escaped on the envelope", !html.includes("<script>alert(1)") && html.includes("&lt;script&gt;"));
+expect("strict CSP on pages", ((await fetch(B + "/")).headers.get("content-security-policy") || "").includes("default-src 'none'"));
+let last = 0;
+for (let i = 0; i < 17; i++) last = (await fetch(B + "/api/e/" + "Z".repeat(20) + i + "/open", { method: "POST", headers: { "x-test-ip": "10.8.8.8", "content-type": "application/json" }, body: "{}" })).status;
+expect("guessing envelope links gets blocked", last === 429);
+console.log(n + " checks, " + s + " stopped");
+process.exit(process.exitCode || 0);
